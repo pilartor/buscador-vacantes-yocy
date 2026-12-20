@@ -1,0 +1,44 @@
+name: Vacantes Yocy (1 vez al dia)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 12 * * *'   # 09:00 AR (UTC-3)
+
+jobs:
+  buscar-vacantes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Instalar chromium de Playwright
+        run: python -m playwright install chromium
+
+      - name: Ejecutar buscador (solo Argentina)
+        env:
+          EMAIL_REMITENTE: ${{ secrets.EMAIL_REMITENTE }}
+          EMAIL_DESTINATARIO: ${{ secrets.EMAIL_DESTINATARIO }}
+          EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
+        run: python alerta_empleos_linkedin.py --once --solo-argentina
+
+      - name: Guardar vacantes_vistas en el repo
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add vacantes_vistas_Yocy.json
+          git diff --staged --quiet || git commit -m "chore: actualizar vacantes vistas [skip ci]"
+          git push
